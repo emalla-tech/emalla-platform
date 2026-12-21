@@ -1,8 +1,8 @@
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useMemo, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { CATEGORIES } from '../constants';
-import { ShoppingBag, ArrowRight, ShieldCheck, Truck, Zap, Store, Check, Star, MessageSquare } from 'lucide-react';
+import { ShoppingBag, ArrowRight, ShieldCheck, Truck, Zap, Store, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useProducts } from '../hooks/useProducts';
 import { getProductPrimaryImage, handleProductImageError } from '../lib/productImages';
 import { useLanguage } from '../i18n/LanguageContext';
@@ -11,6 +11,255 @@ import { Product } from '../types';
 interface HomeProps {
   onAddToCart: (item: { productId: string; quantity: number }) => void;
 }
+
+interface HeroPromotion {
+  eyebrow: string;
+  title: string;
+  description: string;
+  href: string;
+  cta: string;
+  theme: string;
+  dark?: boolean;
+  product?: Product;
+  products?: Product[];
+}
+
+interface CollectionCategoryDefinition {
+  categoryId: string;
+  label: string;
+  terms: string[];
+  fallbackImage: string;
+}
+
+interface HomeCollectionTile {
+  key: string;
+  label: string;
+  meta?: string;
+  href: string;
+  image: string;
+  category: string;
+  imageFit: 'cover' | 'contain';
+}
+
+interface HomeCollectionPanel {
+  title: string;
+  href: string;
+  tiles: HomeCollectionTile[];
+}
+
+const HOME_COLLECTION_DEFINITIONS: Array<{
+  title: string;
+  href: string;
+  categories: CollectionCategoryDefinition[];
+}> = [
+  {
+    title: 'Tech & office',
+    href: '/shop?category=1',
+    categories: [
+      {
+        categoryId: '9',
+        label: 'Phones & tablets',
+        terms: ['phone', 'smartphone', 'tablet'],
+        fallbackImage: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&q=82&w=700'
+      },
+      {
+        categoryId: '8',
+        label: 'Computers',
+        terms: ['laptop', 'computer', 'desktop', 'monitor'],
+        fallbackImage: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&q=82&w=700'
+      },
+      {
+        categoryId: '20',
+        label: 'Networking',
+        terms: ['router', 'network', 'switch', 'wifi'],
+        fallbackImage: 'https://images.unsplash.com/photo-1544197150-b99a580bb7a8?auto=format&fit=crop&q=82&w=700'
+      },
+      {
+        categoryId: '26',
+        label: 'Printers & office',
+        terms: ['printer', 'scanner', 'office'],
+        fallbackImage: 'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&q=82&w=700'
+      }
+    ]
+  },
+  {
+    title: 'Home & lifestyle',
+    href: '/shop?category=3',
+    categories: [
+      {
+        categoryId: '3',
+        label: 'Home & living',
+        terms: ['home', 'kitchen', 'decor', 'bedding'],
+        fallbackImage: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&q=82&w=700'
+      },
+      {
+        categoryId: '10',
+        label: 'Home appliances',
+        terms: ['appliance', 'television', 'fridge', 'kettle'],
+        fallbackImage: 'https://images.unsplash.com/photo-1588854337115-1c67d9247e4d?auto=format&fit=crop&q=82&w=700'
+      },
+      {
+        categoryId: '5',
+        label: 'Beauty & care',
+        terms: ['beauty', 'skin', 'hair', 'perfume'],
+        fallbackImage: 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&q=82&w=700'
+      },
+      {
+        categoryId: '14',
+        label: 'Sports & fitness',
+        terms: ['fitness', 'sport', 'gym', 'training'],
+        fallbackImage: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&q=82&w=700'
+      }
+    ]
+  },
+  {
+    title: 'Build & grow',
+    href: '/shop?category=16',
+    categories: [
+      {
+        categoryId: '16',
+        label: 'Tools & hardware',
+        terms: ['tool', 'hardware', 'drill', 'repair'],
+        fallbackImage: 'https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&q=82&w=700'
+      },
+      {
+        categoryId: '17',
+        label: 'Construction',
+        terms: ['construction', 'building', 'cement', 'safety'],
+        fallbackImage: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&q=82&w=700'
+      },
+      {
+        categoryId: '22',
+        label: 'Agriculture',
+        terms: ['agriculture', 'farm', 'seed', 'irrigation'],
+        fallbackImage: 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&q=82&w=700'
+      },
+      {
+        categoryId: '23',
+        label: 'Business supplies',
+        terms: ['business', 'industrial', 'professional', 'bulk'],
+        fallbackImage: 'https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&q=82&w=700'
+      }
+    ]
+  }
+];
+
+interface ProductShowcaseDefinition {
+  label: string;
+  image: string;
+  categoryId: string;
+  terms: string[];
+  surface: string;
+}
+
+const PRODUCT_SHOWCASE_PANELS: Array<{
+  title: string;
+  href: string;
+  products: ProductShowcaseDefinition[];
+}> = [
+  {
+    title: 'Cameras & security',
+    href: '/shop?search=cameras%20security',
+    products: [
+      {
+        label: 'Smart security',
+        image: '/promotions/tapo-security-camera.png',
+        categoryId: '19',
+        terms: ['tapo', 'security camera', 'cctv'],
+        surface: 'bg-[#ffc86e]'
+      },
+      {
+        label: 'Action cameras',
+        image: '/promotions/action-camera.png',
+        categoryId: '1',
+        terms: ['action camera', 'gopro', 'vlogging camera'],
+        surface: 'bg-[#c7d7ff]'
+      },
+      {
+        label: 'Digital cameras',
+        image: '/promotions/sony-camera.png',
+        categoryId: '1',
+        terms: ['sony camera', 'digital camera', 'mirrorless'],
+        surface: 'bg-[#dce8f8]'
+      },
+      {
+        label: 'Creator connectivity',
+        image: '/promotions/usb-c-hub.png',
+        categoryId: '8',
+        terms: ['usb-c hub', 'usb hub', 'type-c hub'],
+        surface: 'bg-[#d8e4ff]'
+      }
+    ]
+  },
+  {
+    title: 'Mobile & smart tech',
+    href: '/shop?category=9',
+    products: [
+      {
+        label: 'Smartphones',
+        image: '/promotions/samsung-smartphone.png',
+        categoryId: '9',
+        terms: ['samsung phone', 'smartphone', 'mobile phone'],
+        surface: 'bg-[#d5eef2]'
+      },
+      {
+        label: 'Portable audio',
+        image: '/promotions/jbl-speaker.png',
+        categoryId: '1',
+        terms: ['jbl', 'bluetooth speaker', 'portable speaker'],
+        surface: 'bg-[#bfe9e2]'
+      },
+      {
+        label: 'Smart watches',
+        image: '/promotions/smart-watch.png',
+        categoryId: '12',
+        terms: ['smart watch', 'smartwatch', 'fitness watch'],
+        surface: 'bg-[#d8eddf]'
+      },
+      {
+        label: 'Power on the go',
+        image: '/promotions/power-bank.png',
+        categoryId: '1',
+        terms: ['power bank', 'portable charger', 'powerbank'],
+        surface: 'bg-slate-950'
+      }
+    ]
+  },
+  {
+    title: 'Office & everyday tech',
+    href: '/shop?search=office%20technology',
+    products: [
+      {
+        label: 'Printer supplies',
+        image: '/promotions/printer-refill-ink.png',
+        categoryId: '26',
+        terms: ['refill ink', 'printer ink', '003 ink'],
+        surface: 'bg-[#ffe0e8]'
+      },
+      {
+        label: 'USB-C accessories',
+        image: '/promotions/usb-c-hub.png',
+        categoryId: '8',
+        terms: ['usb-c hub', 'usb hub', 'type-c hub'],
+        surface: 'bg-[#e2e8ff]'
+      },
+      {
+        label: 'Workspace security',
+        image: '/promotions/tapo-security-camera.png',
+        categoryId: '19',
+        terms: ['tapo', 'security camera', 'cctv'],
+        surface: 'bg-[#ffe09f]'
+      },
+      {
+        label: 'Desk audio',
+        image: '/promotions/jbl-speaker.png',
+        categoryId: '1',
+        terms: ['jbl', 'bluetooth speaker', 'portable speaker'],
+        surface: 'bg-[#cbeee8]'
+      }
+    ]
+  }
+];
 
 const TRUSTED_BRANDS = [
   { name: 'HP', logo: '/brands/hp.svg' },
@@ -36,10 +285,8 @@ const getProductTimestamp = (product: Product) => {
   return Number.isFinite(timestamp) ? timestamp : 0;
 };
 
-const Home: React.FC<HomeProps> = ({ onAddToCart }) => {
-  const navigate = useNavigate();
-  const [addedItems, setAddedItems] = useState<Set<string>>(new Set());
-  const [activeHeroSlideIndex, setActiveHeroSlideIndex] = useState(0);
+const Home: React.FC<HomeProps> = () => {
+  const heroTrackRef = useRef<HTMLDivElement>(null);
   const products = useProducts();
   const { t } = useLanguage();
   const featuredProducts = useMemo(
@@ -50,24 +297,51 @@ const Home: React.FC<HomeProps> = ({ onAddToCart }) => {
     () => [...products].sort((left, right) => getProductTimestamp(right) - getProductTimestamp(left)).slice(0, 4),
     [products]
   );
-  const heroSlides = useMemo(() => {
+  const lenovoIdeaTabProduct = useMemo(
+    () => products.find((product) => {
+      const searchable = [product.name, product.description, ...(product.tags || [])]
+        .join(' ')
+        .toLowerCase();
+      return searchable.includes('lenovo') && (searchable.includes('idea tab') || searchable.includes('tablet'));
+    }),
+    [products]
+  );
+  const heroPromotions = useMemo<HeroPromotion[]>(() => {
     const availableProducts = products.filter((product) => product.stock > 0 || product.pricingType === 'quote');
+    const reservedProductIds = new Set<string>();
+    const reserveProduct = (product?: Product) => {
+      if (!product || reservedProductIds.has(product.id)) return undefined;
+      reservedProductIds.add(product.id);
+      return product;
+    };
     const pickMixedProducts = () => {
       const seenGroups = new Set<string>();
       const selectedProducts: Product[] = [];
 
       for (const product of availableProducts) {
+        if (reservedProductIds.has(product.id)) continue;
         const groupKey = `${product.category}-${product.subcategory || product.name.split(' ')[0]}`.toLowerCase();
         if (seenGroups.has(groupKey)) continue;
         seenGroups.add(groupKey);
         selectedProducts.push(product);
-        if (selectedProducts.length === 6) break;
+        reservedProductIds.add(product.id);
+        if (selectedProducts.length === 4) break;
       }
 
-      return selectedProducts.length >= 4 ? selectedProducts : availableProducts.slice(0, 6);
+      if (selectedProducts.length < 4) {
+        for (const product of availableProducts) {
+          if (reservedProductIds.has(product.id)) continue;
+          selectedProducts.push(product);
+          reservedProductIds.add(product.id);
+          if (selectedProducts.length === 4) break;
+        }
+      }
+
+      return selectedProducts;
     };
     const pickProductByTerms = (terms: string[], fallbackIndex: number) => {
       const matchedProduct = availableProducts.find((product) => {
+        if (reservedProductIds.has(product.id)) return false;
         const searchable = [
           product.name,
           product.description,
@@ -78,271 +352,339 @@ const Home: React.FC<HomeProps> = ({ onAddToCart }) => {
         return terms.some((term) => searchable.includes(term));
       });
 
-      return matchedProduct || featuredProducts[fallbackIndex] || availableProducts[fallbackIndex] || products[fallbackIndex];
+      const fallbackProduct = [
+        featuredProducts[fallbackIndex],
+        ...featuredProducts,
+        availableProducts[fallbackIndex],
+        ...availableProducts,
+        products[fallbackIndex],
+        ...products
+      ].find((product) => product && !reservedProductIds.has(product.id));
+
+      return reserveProduct(matchedProduct || fallbackProduct);
+    };
+    const pickProductsByTerms = (terms: string[], count: number) => {
+      const matchesTerms = (product: Product) => {
+        const searchable = [product.name, product.description, product.subcategory, ...(product.tags || [])]
+          .join(' ')
+          .toLowerCase();
+        return terms.some((term) => searchable.includes(term));
+      };
+      const candidates = [
+        ...availableProducts.filter(matchesTerms),
+        ...featuredProducts,
+        ...availableProducts
+      ];
+      const selectedProducts: Product[] = [];
+
+      for (const product of candidates) {
+        const reservedProduct = reserveProduct(product);
+        if (!reservedProduct) continue;
+        selectedProducts.push(reservedProduct);
+        if (selectedProducts.length === count) break;
+      }
+
+      return selectedProducts;
     };
 
     return [
       {
-        eyebrow: 'School season',
-        title: 'School essentials',
-        highlight: 'Ready',
-        description: 'Printers, stationery and study tools.',
-        href: '/shop?search=school office printer',
-        cta: 'Shop now',
-        product: pickProductByTerms(['school', 'office', 'printer', 'stationery', 'supplies'], 0),
-        palette: 'from-orange-500 via-amber-400 to-yellow-300'
-      },
-      {
-        eyebrow: 'Business tech',
-        title: 'Office tech',
-        highlight: 'Work',
-        description: 'Devices and accessories for teams.',
-        href: '/shop?category=1',
-        cta: 'Explore',
-        product: pickProductByTerms(['laptop', 'router', 'hub', 'usb', 'hp', 'tp-link'], 1),
-        palette: 'from-slate-950 via-slate-700 to-slate-500'
-      },
-      {
-        eyebrow: 'Brand placement',
-        title: 'Promote your brand',
-        highlight: 'Visible',
-        description: 'Premium space for serious brands.',
-        href: '/contact',
-        cta: 'Book slot',
-        product: pickProductByTerms(['money', 'counter', 'business', 'machine', 'cash'], 2),
-        palette: 'from-emerald-600 via-teal-500 to-cyan-400'
-      },
-      {
-        eyebrow: 'Marketplace mix',
-        title: 'Many products, one place',
-        highlight: 'Discover',
-        description: 'A fast look at what is live now.',
+        eyebrow: 'Explore E-Malla',
+        title: 'Everything you need, in one place.',
+        description: 'Useful finds from verified sellers across Rwanda.',
         href: '/shop',
-        cta: 'View shop',
-        product: pickProductByTerms(['printer', 'hub', 'router', 'laptop', 'watch'], 3),
+        cta: 'Explore the marketplace',
         products: pickMixedProducts(),
-        palette: 'from-orange-500 via-slate-700 to-gray-950'
+        theme: 'bg-[#111827] text-white',
+        dark: true
+      },
+      {
+        eyebrow: 'Work smarter',
+        title: 'Tech that keeps you moving.',
+        description: 'Devices and accessories for work, study and play.',
+        href: '/shop?search=tech accessories',
+        cta: 'Shop tech',
+        product: pickProductByTerms(['laptop', 'router', 'hub', 'usb', 'hp', 'tp-link'], 1),
+        theme: 'bg-[#cfe8ff] text-slate-950'
+      },
+      {
+        eyebrow: 'Everyday essentials',
+        title: 'Home, made a little easier.',
+        description: 'Practical products selected for everyday living.',
+        href: '/shop?search=home appliances',
+        cta: 'Discover home',
+        product: pickProductByTerms(['home', 'kitchen', 'appliance', 'clean', 'furniture'], 2),
+        theme: 'bg-[#ffd080] text-slate-950'
+      },
+      {
+        eyebrow: 'Fresh on E-Malla',
+        title: 'New and trending right now.',
+        description: 'Recently added products worth a closer look.',
+        href: '/shop?sort=newest',
+        cta: 'See what is new',
+        product: reserveProduct(newArrivalProducts.find((product) => !reservedProductIds.has(product.id))) || pickProductByTerms(['watch', 'phone', 'fashion', 'beauty'], 3),
+        theme: 'bg-[#d8f1e4] text-slate-950'
+      },
+      {
+        eyebrow: 'For growing teams',
+        title: 'Tools that mean business.',
+        description: 'Reliable equipment for shops, offices and teams.',
+        href: '/shop?search=business office',
+        cta: 'Equip your business',
+        product: pickProductByTerms(['printer', 'money', 'counter', 'business', 'machine', 'cash'], 4),
+        theme: 'bg-[#ffd7dc] text-slate-950'
+      },
+      {
+        eyebrow: 'Christmas gifting',
+        title: 'Joyful gifts for everyone on your list.',
+        description: 'Celebrate the season with useful gifts they will love.',
+        href: '/shop?search=Christmas gifts',
+        cta: 'Shop Christmas gifts',
+        products: pickProductsByTerms(['gift', 'toy', 'watch', 'phone', 'beauty', 'fashion'], 4),
+        theme: 'bg-[#e8174f] text-white',
+        dark: true
+      },
+      {
+        eyebrow: 'Style edit',
+        title: 'Fresh looks for every day.',
+        description: 'Fashion finds selected for comfort, confidence and style.',
+        href: '/shop?search=fashion clothing shoes',
+        cta: 'Explore fashion',
+        product: pickProductByTerms(['fashion', 'shirt', 'dress', 'shoe', 'bag', 'clothing'], 5),
+        theme: 'bg-[#e9ddff] text-slate-950'
+      },
+      {
+        eyebrow: 'Beauty and care',
+        title: 'Everyday care, beautifully chosen.',
+        description: 'Personal care and beauty essentials for your routine.',
+        href: '/shop?search=beauty personal care',
+        cta: 'Shop beauty',
+        product: pickProductByTerms(['beauty', 'skin', 'hair', 'perfume', 'care', 'cosmetic'], 6),
+        theme: 'bg-[#ffc9b8] text-slate-950'
+      },
+      {
+        eyebrow: 'Build with confidence',
+        title: 'The right tools for the job.',
+        description: 'Equipment and supplies for projects big and small.',
+        href: '/shop?search=construction tools hardware',
+        cta: 'Find tools and supplies',
+        product: pickProductByTerms(['construction', 'tool', 'hardware', 'drill', 'building', 'power'], 7),
+        theme: 'bg-[#c7e7dc] text-slate-950'
       }
     ];
-  }, [featuredProducts, products]);
-  const activeHeroSlide = heroSlides[activeHeroSlideIndex % heroSlides.length];
-  const hasMarketplaceProducts = products.length > 0;
+  }, [featuredProducts, newArrivalProducts, products]);
+  const homeCollectionPanels = useMemo<HomeCollectionPanel[]>(() => {
+    const availableProducts = products.filter((product) => product.stock > 0 || product.pricingType === 'quote');
+    const usedProductIds = new Set<string>();
+    const normalize = (value = '') => value.trim().toLowerCase();
+    const getCategoryName = (categoryId: string) => CATEGORIES.find((category) => category.id === categoryId)?.name || '';
+    const productSearchText = (product: Product) => [
+      product.name,
+      product.category,
+      product.subcategory,
+      product.description,
+      ...(product.tags || [])
+    ].join(' ').toLowerCase();
+    const findProductForCategory = (definition: CollectionCategoryDefinition) => {
+      const categoryName = normalize(getCategoryName(definition.categoryId));
+      return availableProducts.find((product) => {
+        if (usedProductIds.has(product.id)) return false;
+        const productCategory = normalize(product.category);
+        const searchable = productSearchText(product);
+        return productCategory === definition.categoryId
+          || productCategory === categoryName
+          || (categoryName && searchable.includes(categoryName))
+          || definition.terms.some((term) => searchable.includes(term));
+      });
+    };
+    const makeCategoryTile = (definition: CollectionCategoryDefinition): HomeCollectionTile => {
+      const product = findProductForCategory(definition);
+      if (product) usedProductIds.add(product.id);
+      return {
+        key: `${definition.categoryId}-${product?.id || 'category'}`,
+        label: definition.label,
+        meta: product?.name,
+        href: product ? `/product/${product.id}` : `/shop?category=${definition.categoryId}`,
+        image: product ? getProductPrimaryImage(product) : definition.fallbackImage,
+        category: definition.categoryId,
+        imageFit: product ? 'contain' : 'cover'
+      };
+    };
 
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setActiveHeroSlideIndex((current) => (current + 1) % heroSlides.length);
-    }, 5500);
+    const featuredTiles: HomeCollectionTile[] = featuredProducts
+      .filter((product) => product.stock > 0 || product.pricingType === 'quote')
+      .slice(0, 4)
+      .map((product) => {
+        usedProductIds.add(product.id);
+        return {
+          key: `featured-${product.id}`,
+          label: product.name,
+          meta: product.pricingType === 'quote' ? 'Price on request' : `RWF ${product.price.toLocaleString()}`,
+          href: `/product/${product.id}`,
+          image: getProductPrimaryImage(product),
+          category: product.category,
+          imageFit: 'contain'
+        };
+      });
 
-    return () => window.clearInterval(timer);
-  }, [heroSlides.length]);
-
-  const handleAddToCart = (e: React.MouseEvent, productId: string, stock: number) => {
-    e.stopPropagation();
-    if (stock <= 0) return;
-    onAddToCart({ productId, quantity: 1 });
-    setAddedItems(prev => new Set(prev).add(productId));
-    setTimeout(() => setAddedItems(prev => {
-      const next = new Set(prev);
-      next.delete(productId);
-      return next;
-    }), 2000);
-  };
-
-  const renderProductCard = (product: Product, badge: string, eyebrow = t.home.featured) => (
-    <div
-      key={product.id}
-      onClick={() => navigate(`/product/${product.id}`)}
-      className="bg-white rounded-3xl overflow-hidden shadow-sm hover:shadow-2xl transition-all group border border-gray-100 cursor-pointer flex flex-col"
-    >
-      <div className="h-64 relative overflow-hidden bg-gray-50">
-        <img
-          src={getProductPrimaryImage(product)}
-          alt={product.name}
-          onError={(event) => handleProductImageError(event, product.category)}
-          loading="lazy"
-          decoding="async"
-          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-        />
-        <div className="absolute top-4 right-4 bg-orange-500 text-white text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest shadow-lg">
-          {badge}
-        </div>
-      </div>
-      <div className="p-6 flex-grow flex flex-col">
-        <div className="flex items-center justify-between mb-2">
-          <p className="text-gray-400 text-[10px] font-black uppercase tracking-[2px]">{eyebrow}</p>
-          <div className="flex items-center text-yellow-400">
-             <Star size={10} fill="currentColor" />
-             <span className="text-[10px] font-black text-gray-900 ml-1">{product.rating}</span>
-          </div>
-        </div>
-        <h3 className="font-bold text-gray-900 mb-6 truncate text-lg">{product.name}</h3>
-        <div className="mt-auto space-y-4">
-          <div className="flex justify-between items-center">
-            <span className="text-orange-600 font-black text-xl">
-              {product.pricingType === 'quote' ? 'Price on Request' : `RWF ${product.price.toLocaleString()}`}
-            </span>
-          </div>
-          <button
-            onClick={(e) => {
-              if (product.pricingType === 'quote') {
-                e.stopPropagation();
-                navigate(`/product/${product.id}`);
-                return;
-              }
-              handleAddToCart(e, product.id, product.stock);
-            }}
-            disabled={product.pricingType !== 'quote' && product.stock <= 0}
-            className={`w-full py-3 rounded-xl text-xs font-black transition-all flex items-center justify-center shadow-lg active:scale-[0.98] ${
-              product.pricingType !== 'quote' && product.stock <= 0
-              ? 'cursor-not-allowed bg-gray-200 text-gray-500 shadow-none'
-              : addedItems.has(product.id)
-              ? 'bg-emerald-500 text-white shadow-emerald-200'
-              : 'bg-black text-white hover:bg-orange-600 shadow-black/10'
-            }`}
-          >
-            {product.pricingType === 'quote' ? (
-              <><MessageSquare size={14} className="mr-2" /> Request a Quote</>
-            ) : product.stock <= 0 ? (
-              <>Out of Stock</>
-            ) : addedItems.has(product.id) ? (
-              <><Check size={14} className="mr-2" /> {t.home.added}</>
-            ) : (
-              <><ShoppingBag size={14} className="mr-2" /> {t.home.addToCart}</>
-            )}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-
-  const marketplaceShelves = [
-    {
-      eyebrow: 'Just landed',
-      title: 'New Arrivals',
-      subtitle: 'Freshly approved products added to the E-Malla marketplace.',
-      cta: 'View new arrivals',
-      href: '/shop?sort=newest',
-      badge: t.home.newArrival,
-      cardEyebrow: 'New Arrival',
-      products: newArrivalProducts
+    if (featuredTiles.length < 4) {
+      for (const definition of HOME_COLLECTION_DEFINITIONS.flatMap((panel) => panel.categories)) {
+        if (featuredTiles.length === 4) break;
+        featuredTiles.push(makeCategoryTile(definition));
+      }
     }
-  ];
+
+    return [
+      {
+        title: 'Featured for you',
+        href: '/shop',
+        tiles: featuredTiles
+      },
+      ...HOME_COLLECTION_DEFINITIONS.map((panel) => ({
+        title: panel.title,
+        href: panel.href,
+        tiles: panel.categories.map(makeCategoryTile)
+      }))
+    ];
+  }, [featuredProducts, products]);
+  const productShowcasePanels = useMemo(() => PRODUCT_SHOWCASE_PANELS.map((panel) => ({
+    ...panel,
+    products: panel.products.map((definition) => {
+      const product = products.find((candidate) => {
+        const searchable = [
+          candidate.name,
+          candidate.category,
+          candidate.subcategory,
+          candidate.description,
+          ...(candidate.tags || [])
+        ].join(' ').toLowerCase();
+        return definition.terms.some((term) => searchable.includes(term));
+      });
+
+      return {
+        ...definition,
+        href: product
+          ? `/product/${product.id}`
+          : `/shop?category=${definition.categoryId}&search=${encodeURIComponent(definition.terms[0])}`,
+        meta: product
+          ? product.pricingType === 'quote'
+            ? 'Price on request'
+            : `RWF ${product.price.toLocaleString()}`
+          : 'Explore category'
+      };
+    })
+  })), [products]);
+  const scrollHeroPromotions = (direction: -1 | 1) => {
+    heroTrackRef.current?.scrollBy({ left: direction * 380, behavior: 'smooth' });
+  };
 
   return (
     <div className="overflow-hidden">
       {/* Hero Section */}
-      <section className="bg-[#f5efe4] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <div className="mx-auto max-w-7xl">
-          <div className="relative overflow-hidden rounded-[32px] border border-slate-800/10 bg-slate-900 text-white shadow-2xl shadow-orange-100/70">
-            <div className={`absolute inset-0 bg-gradient-to-br ${activeHeroSlide.palette} opacity-24 transition-all duration-700`} />
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_12%,rgba(255,255,255,0.20),transparent_27%),linear-gradient(90deg,rgba(15,23,42,0.94),rgba(15,23,42,0.76)_48%,rgba(15,23,42,0.38))]" />
-
-            <div
-              key={activeHeroSlide.title}
-              className="home-hero-slide relative grid min-h-[520px] items-center gap-6 px-5 py-7 sm:px-8 md:min-h-[430px] md:grid-cols-[0.88fr_1.12fr] md:px-10 lg:min-h-[470px] lg:px-12"
-            >
-              <div className="relative z-10 max-w-xl">
-                <p className="mb-4 inline-flex rounded-full border border-white/15 bg-white/10 px-4 py-2 text-[10px] font-black uppercase tracking-[0.24em] text-orange-100 backdrop-blur-md">
-                  {activeHeroSlide.eyebrow}
-                </p>
-                <h1 className="max-w-2xl text-3xl font-black leading-[1.02] tracking-tight sm:text-5xl lg:text-6xl">
-                  <span className="home-hero-word text-orange-300">{activeHeroSlide.highlight}</span>
-                  <br />
-                  {activeHeroSlide.title}
-                </h1>
-                <p className="mt-4 max-w-md text-sm font-semibold leading-6 text-gray-200 sm:mt-5 sm:text-base">
-                  {activeHeroSlide.description}
-                </p>
-
-                <div className="mt-6 flex flex-col gap-3 sm:mt-7 sm:flex-row">
-                  <Link
-                    to={activeHeroSlide.href}
-                    className="group inline-flex items-center justify-center rounded-2xl bg-orange-500 px-6 py-4 text-sm font-black text-white shadow-xl shadow-orange-950/20 transition-all hover:bg-orange-600 active:scale-95"
-                  >
-                    {activeHeroSlide.cta}
-                    <ArrowRight size={17} className="ml-2 transition-transform group-hover:translate-x-1" />
-                  </Link>
-                  <Link
-                    to="/shop"
-                    className="inline-flex items-center justify-center rounded-2xl border border-white/15 bg-white/10 px-6 py-4 text-sm font-black text-white backdrop-blur-md transition-all hover:bg-white hover:text-gray-950 active:scale-95"
-                  >
-                    All products
-                  </Link>
+      <section className="bg-[#f5efe4] py-5 sm:py-7 lg:py-8" aria-label="Marketplace highlights">
+        <div className="relative mx-auto max-w-[1600px]">
+          <div
+            ref={heroTrackRef}
+            className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 sm:gap-4 sm:px-6 lg:px-8"
+            aria-label="Marketplace promotions"
+          >
+            {heroPromotions.map((promotion, index) => (
+              <article
+                key={promotion.title}
+                className={`home-promo-card relative flex min-h-[470px] min-w-[86vw] snap-start flex-col overflow-hidden rounded-[28px] p-5 shadow-lg shadow-slate-900/10 sm:min-w-[350px] sm:max-w-[350px] sm:p-6 lg:min-h-[500px] ${index === 0 ? 'lg:min-w-[400px] lg:max-w-[400px]' : 'lg:min-w-[350px] lg:max-w-[350px]'} ${promotion.theme}`}
+                style={{ animationDelay: `${index * 70}ms` }}
+              >
+                <div className="pointer-events-none absolute -right-16 -top-20 h-52 w-52 rounded-full bg-white/20 blur-2xl" />
+                <div className="relative z-10">
+                  <p className={`text-[10px] font-black uppercase tracking-[0.24em] ${promotion.dark ? 'text-orange-200' : 'text-slate-600'}`}>
+                    {promotion.eyebrow}
+                  </p>
+                  <h2 className="mt-3 max-w-[300px] text-[2rem] font-black leading-[0.98] tracking-[-0.04em] sm:text-[2.25rem]">
+                    {promotion.title}
+                  </h2>
+                  <p className={`mt-3 max-w-[290px] text-sm font-semibold leading-6 ${promotion.dark ? 'text-white/80' : 'text-slate-700'}`}>
+                    {promotion.description}
+                  </p>
                 </div>
 
-                <div className="mt-6 flex items-center gap-3 sm:mt-8">
-                  {heroSlides.map((slide, index) => (
-                    <button
-                      key={slide.title}
-                      type="button"
-                      onClick={() => setActiveHeroSlideIndex(index)}
-                      className={`h-2.5 rounded-full transition-all ${
-                        index === activeHeroSlideIndex ? 'w-10 bg-orange-400' : 'w-2.5 bg-white/35 hover:bg-white/60'
-                      }`}
-                      aria-label={`Show ${slide.eyebrow} promotion`}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              <div className="relative z-10 mx-auto flex w-full max-w-xl items-center justify-center md:justify-end">
-                <div className="relative h-[220px] w-full max-w-[520px] sm:h-[300px] lg:h-[340px]">
-                  <div className="absolute inset-x-8 bottom-1 h-16 rounded-full bg-black/45 blur-2xl" />
-                  {activeHeroSlide.products?.length ? (
-                    <div className="absolute inset-0">
-                      {activeHeroSlide.products.map((product, index) => (
-                        <Link
-                          key={product.id}
-                          to={`/product/${product.id}`}
-                          className={`home-hero-blast-card home-hero-blast-card-${index + 1} absolute overflow-hidden rounded-[22px] border border-white/15 bg-white/12 shadow-2xl shadow-black/25 backdrop-blur-sm`}
-                        >
-                          <img
-                            src={getProductPrimaryImage(product)}
-                            alt={product.name}
-                            onError={(event) => handleProductImageError(event, product.category)}
-                            loading="lazy"
-                            decoding="async"
-                            className="h-full w-full object-cover"
-                          />
-                        </Link>
-                      ))}
-                    </div>
-                  ) : (
-                    <>
+                {promotion.products?.length ? (
+                  <div className="relative z-10 mt-6 grid flex-1 grid-cols-2 gap-2">
+                    {promotion.products.map((product) => (
                       <Link
-                        to={activeHeroSlide.product ? `/product/${activeHeroSlide.product.id}` : activeHeroSlide.href}
-                        className="home-hero-product group absolute inset-y-0 right-0 w-[78%] overflow-hidden rounded-[30px] border border-white/15 bg-white/10 shadow-2xl shadow-black/30 backdrop-blur-sm"
+                        key={product.id}
+                        to={`/product/${product.id}`}
+                        className="group min-h-[120px] overflow-hidden rounded-[18px] bg-white shadow-sm ring-1 ring-black/5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-300"
+                        aria-label={`View ${product.name}`}
                       >
                         <img
-                          src={activeHeroSlide.product ? getProductPrimaryImage(activeHeroSlide.product) : 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&q=80&w=1000'}
-                          alt={activeHeroSlide.product?.name || activeHeroSlide.title}
-                          onError={(event) => handleProductImageError(event, activeHeroSlide.product?.category)}
-                          loading="eager"
-                          fetchPriority="high"
+                          src={getProductPrimaryImage(product)}
+                          alt={product.name}
+                          onError={(event) => handleProductImageError(event, product.category)}
+                          loading={index === 0 ? 'eager' : 'lazy'}
                           decoding="async"
-                          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                          className="h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-105"
                         />
                       </Link>
+                    ))}
+                  </div>
+                ) : promotion.product ? (
+                  <Link
+                    to={`/product/${promotion.product.id}`}
+                    className="group relative z-10 mt-6 flex flex-1 flex-col overflow-hidden rounded-[24px] bg-white shadow-sm ring-1 ring-black/5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-300"
+                    aria-label={`View ${promotion.product.name}`}
+                  >
+                    <div className="min-h-0 flex-1 overflow-hidden">
+                      <img
+                        src={getProductPrimaryImage(promotion.product)}
+                        alt={promotion.product.name}
+                        onError={(event) => handleProductImageError(event, promotion.product?.category)}
+                        loading={index < 2 ? 'eager' : 'lazy'}
+                        decoding="async"
+                        className="h-full w-full object-contain p-4 transition-transform duration-500 group-hover:scale-105"
+                      />
+                    </div>
+                    <div className="border-t border-slate-100 px-4 py-3 text-slate-950">
+                      <p className="line-clamp-1 text-sm font-black">{promotion.product.name}</p>
+                      <p className="mt-1 text-xs font-black text-orange-600">
+                        {promotion.product.pricingType === 'quote' ? 'Price on request' : `RWF ${promotion.product.price.toLocaleString()}`}
+                      </p>
+                    </div>
+                  </Link>
+                ) : (
+                  <div className="relative z-10 mt-6 flex flex-1 items-center justify-center rounded-[24px] bg-white/70 text-orange-600">
+                    <Store size={88} strokeWidth={1.4} />
+                  </div>
+                )}
 
-                      <div className="absolute bottom-5 left-0 hidden w-[38%] rounded-[20px] border border-white/20 bg-white/95 p-3 text-gray-950 shadow-xl shadow-black/20 backdrop-blur-md sm:block">
-                        <p className="text-[8px] font-black uppercase tracking-[0.22em] text-orange-600">Featured</p>
-                        <p className="mt-2 line-clamp-2 text-sm font-black leading-tight">
-                          {activeHeroSlide.product?.name || activeHeroSlide.title}
-                        </p>
-                        <p className="mt-2 text-xs font-black text-orange-600">
-                          {activeHeroSlide.product
-                            ? activeHeroSlide.product.pricingType === 'quote'
-                              ? 'Price on Request'
-                              : `RWF ${activeHeroSlide.product.price.toLocaleString()}`
-                            : 'E-Malla feature'}
-                        </p>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
+                <Link
+                  to={promotion.href}
+                  className={`relative z-10 mt-5 inline-flex items-center text-sm font-black transition hover:gap-3 focus-visible:outline-none focus-visible:underline ${promotion.dark ? 'text-orange-200' : 'text-slate-950'}`}
+                >
+                  {promotion.cta}
+                  <ArrowRight size={17} className="ml-2" />
+                </Link>
+              </article>
+            ))}
           </div>
+
+          <button
+            type="button"
+            onClick={() => scrollHeroPromotions(-1)}
+            className="absolute left-2 top-1/2 z-20 hidden h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-900 shadow-xl backdrop-blur transition hover:scale-105 hover:border-orange-300 hover:text-orange-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200 sm:inline-flex lg:left-3"
+            aria-label="Previous promotions"
+          >
+            <ChevronLeft size={22} />
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollHeroPromotions(1)}
+            className="absolute right-2 top-1/2 z-20 hidden h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/95 text-white shadow-xl backdrop-blur transition hover:scale-105 hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200 sm:inline-flex lg:right-3"
+            aria-label="Next promotions"
+          >
+            <ChevronRight size={22} />
+          </button>
+
+          <p className="px-4 pt-1 text-xs font-bold text-slate-500 sm:hidden">Swipe to explore more</p>
         </div>
       </section>
 
@@ -366,115 +708,157 @@ const Home: React.FC<HomeProps> = ({ onAddToCart }) => {
         </div>
       </section>
 
-      {/* Categories Grid */}
-      <section className="py-20 max-w-7xl mx-auto px-4">
-        <div className="flex justify-between items-end mb-10">
-          <div>
-            <h2 className="text-3xl font-bold mb-2">{t.home.categoriesTitle}</h2>
-            <p className="text-gray-500">{t.home.categoriesSubtitle}</p>
-          </div>
-          <Link to="/shop" className="text-orange-500 font-semibold flex items-center hover:underline group">
-            {t.home.viewAll} <ArrowRight className="ml-2 group-hover:translate-x-1 transition-transform" size={18} />
-          </Link>
-        </div>
-        <div className="home-categories-marquee" aria-label="Browse product categories">
-          <div className="home-categories-track">
-          {[...CATEGORIES, ...CATEGORIES].map((cat, index) => (
-            <Link 
-              key={`${cat.id}-${index}`}
-              to={`/shop?category=${cat.id}`} 
-              className="home-category-card group"
-              aria-hidden={index >= CATEGORIES.length}
-              tabIndex={index >= CATEGORIES.length ? -1 : 0}
+      {/* Curated Collections */}
+      <section className="bg-[#f8f6f1] py-12" aria-label="Curated marketplace collections">
+        <div className="no-scrollbar mx-auto flex max-w-[1600px] snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:px-6 lg:px-8">
+          {homeCollectionPanels.map((panel) => (
+            <article
+              key={panel.title}
+              className="min-w-[88vw] snap-start rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm sm:min-w-[360px] sm:max-w-[360px] xl:min-w-0 xl:max-w-none xl:flex-1"
             >
-              <div className="text-orange-500 mb-4 group-hover:scale-125 transition-transform duration-300">
-                {cat.icon}
+              <div className="mb-4 flex items-center justify-between gap-4">
+                <h2 className="text-xl font-black tracking-tight text-slate-950">{panel.title}</h2>
+                <Link
+                  to={panel.href}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-900 transition hover:bg-orange-50 hover:text-orange-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200"
+                  aria-label={`View all ${panel.title}`}
+                >
+                  <ChevronRight size={22} />
+                </Link>
               </div>
-              <span className="font-bold text-gray-700 text-sm text-center">{cat.name}</span>
-            </Link>
-          ))}
-          </div>
-        </div>
-      </section>
 
-      {/* Featured Products */}
-      <section className="py-20 bg-gray-50">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold mb-4">{t.home.featuredTitle}</h2>
-            <p className="text-gray-500">{t.home.featuredSubtitle}</p>
-          </div>
-          {featuredProducts.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-              {featuredProducts.map((product) => renderProductCard(product, product.featured ? t.home.featured : t.home.newArrival))}
-            </div>
-          ) : (
-            <div className="mx-auto max-w-5xl overflow-hidden rounded-[40px] border border-orange-100 bg-white text-left shadow-xl shadow-orange-100/50">
-              <div className="grid gap-8 p-7 md:grid-cols-[1.2fr_0.8fr] md:p-10">
-                <div>
-                  <p className="mb-3 text-[10px] font-black uppercase tracking-[0.28em] text-orange-500">Featured products</p>
-                  <h3 className="text-3xl font-black leading-tight text-gray-950 md:text-4xl">
-                    Featured products are not available right now.
-                  </h3>
-                  <p className="mt-4 max-w-2xl text-sm font-semibold leading-7 text-gray-500">
-                    Browse the shop to see the latest available listings, or contact E-Malla Rwanda if you need help finding a specific item.
-                  </p>
-                  <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-                    <Link to="/contact" className="rounded-2xl bg-orange-500 px-6 py-4 text-center text-sm font-black text-white shadow-xl shadow-orange-200 transition-all hover:bg-orange-600 active:scale-[0.98]">
-                      Contact E-Malla
-                    </Link>
-                    <Link to="/shop" className="rounded-2xl bg-gray-950 px-6 py-4 text-center text-sm font-black text-white shadow-xl shadow-gray-200 transition-all hover:bg-gray-800 active:scale-[0.98]">
-                      Browse Shop
-                    </Link>
-                  </div>
-                </div>
-                <div className="rounded-[32px] bg-gray-950 p-6 text-white">
-                  <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-3xl bg-orange-500/15 text-orange-300">
-                    <ShoppingBag size={30} />
-                  </div>
-                  <div className="space-y-4">
-                    {['Verified sellers', 'Secure product media', 'Reliable delivery readiness'].map((item) => (
-                      <div key={item} className="flex items-center gap-3 rounded-2xl bg-white/8 px-4 py-3 text-sm font-black">
-                        <Check size={16} className="text-orange-300" />
-                        {item}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* Marketplace Shelves */}
-      {hasMarketplaceProducts && <section className="bg-white py-20">
-        <div className="mx-auto max-w-7xl space-y-16 px-4">
-          {marketplaceShelves.map((shelf) => (
-            shelf.products.length > 0 ? (
-              <div key={shelf.title} className="rounded-[40px] border border-gray-100 bg-gray-50 p-6 md:p-10">
-                <div className="mb-8 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-                  <div>
-                    <p className="mb-2 text-[10px] font-black uppercase tracking-[0.28em] text-orange-500">{shelf.eyebrow}</p>
-                    <h2 className="text-3xl font-black text-gray-900 md:text-4xl">{shelf.title}</h2>
-                    <p className="mt-3 max-w-xl text-sm font-medium leading-6 text-gray-500">{shelf.subtitle}</p>
-                  </div>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-5">
+                {panel.tiles.map((tile) => (
                   <Link
-                    to={shelf.href}
-                    className="inline-flex items-center rounded-2xl bg-black px-5 py-3 text-xs font-black uppercase tracking-widest text-white transition-all hover:bg-orange-500 active:scale-95"
+                    key={tile.key}
+                    to={tile.href}
+                    className="group min-w-0 focus-visible:outline-none"
                   >
-                    {shelf.cta}
-                    <ArrowRight size={16} className="ml-2" />
+                    <div className="aspect-[1.08/1] overflow-hidden rounded-[18px] bg-slate-100 ring-1 ring-slate-900/5 transition group-hover:ring-orange-300 group-focus-visible:ring-4 group-focus-visible:ring-orange-300">
+                      <img
+                        src={tile.image}
+                        alt={tile.label}
+                        onError={(event) => handleProductImageError(event, tile.category)}
+                        loading="lazy"
+                        decoding="async"
+                        className={`h-full w-full transition-transform duration-500 group-hover:scale-105 ${tile.imageFit === 'contain' ? 'object-contain p-2' : 'object-cover'}`}
+                      />
+                    </div>
+                    <p className="mt-2 line-clamp-1 text-sm font-black text-slate-900">{tile.label}</p>
+                    {tile.meta && <p className="mt-0.5 line-clamp-1 text-[11px] font-semibold text-slate-500">{tile.meta}</p>}
                   </Link>
-                </div>
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                  {shelf.products.map((product) => renderProductCard(product, shelf.badge, shelf.cardEyebrow))}
-                </div>
+                ))}
               </div>
-            ) : null
+            </article>
           ))}
         </div>
-      </section>}
+      </section>
+
+      {/* Product Spotlight */}
+      <section className="bg-[#f8f6f1] px-4 pb-12 sm:px-6 lg:px-8" aria-labelledby="lenovo-spotlight-title">
+        <div className="relative mx-auto min-h-[250px] max-w-[1536px] overflow-hidden rounded-[30px] border border-blue-900/10 bg-[linear-gradient(105deg,#dce8ff_0%,#eef3ff_48%,#f7e7f6_100%)] shadow-lg shadow-blue-950/10">
+          <div className="pointer-events-none absolute -left-20 -top-28 h-72 w-72 rounded-full bg-blue-400/20 blur-3xl" />
+          <div className="pointer-events-none absolute right-[28%] top-1/2 h-52 w-52 -translate-y-1/2 rounded-full bg-fuchsia-400/15 blur-3xl" />
+
+          <div className="relative z-10 grid min-h-[250px] items-center gap-6 px-6 py-7 sm:px-9 md:grid-cols-[1.05fr_0.95fr] md:py-0 lg:px-12">
+            <div className="max-w-2xl py-2">
+              <p className="text-[10px] font-black uppercase tracking-[0.28em] text-blue-700">Lenovo Idea Tab 11&quot;</p>
+              <h2 id="lenovo-spotlight-title" className="mt-2 text-3xl font-black leading-[0.98] tracking-[-0.04em] text-slate-950 sm:text-4xl">
+                Work, create and unwind anywhere.
+              </h2>
+              <p className="mt-3 max-w-xl text-sm font-semibold leading-6 text-slate-600">
+                Brilliant 2.5K display, folio keyboard and pen in one versatile Android tablet.
+              </p>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                {['90Hz display', '8GB RAM', '256GB storage', 'Keyboard + pen'].map((specification) => (
+                  <span key={specification} className="rounded-full border border-white/70 bg-white/65 px-3 py-1.5 text-[10px] font-black uppercase tracking-wide text-slate-700 backdrop-blur">
+                    {specification}
+                  </span>
+                ))}
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center gap-4">
+                <Link
+                  to={lenovoIdeaTabProduct ? `/product/${lenovoIdeaTabProduct.id}` : '/shop?search=Lenovo%20Idea%20Tab'}
+                  className="group inline-flex items-center rounded-xl bg-slate-950 px-5 py-3 text-sm font-black text-white shadow-lg shadow-slate-950/15 transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300"
+                >
+                  Explore the Idea Tab
+                  <ArrowRight size={16} className="ml-2 transition-transform group-hover:translate-x-1" />
+                </Link>
+                {lenovoIdeaTabProduct && (
+                  <span className="text-sm font-black text-blue-800">
+                    {lenovoIdeaTabProduct.pricingType === 'quote' ? 'Price on request' : `RWF ${lenovoIdeaTabProduct.price.toLocaleString()}`}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <Link
+              to={lenovoIdeaTabProduct ? `/product/${lenovoIdeaTabProduct.id}` : '/shop?search=Lenovo%20Idea%20Tab'}
+              className="group relative flex h-[230px] items-center justify-center overflow-hidden focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-blue-300 md:h-[250px]"
+              aria-label="Explore Lenovo Idea Tab 11 inch"
+            >
+              <div className="absolute bottom-4 h-8 w-[76%] rounded-full bg-blue-950/20 blur-xl" />
+              <img
+                src="/promotions/lenovo-idea-tab-11.png"
+                alt="Lenovo Idea Tab 11 inch with folio keyboard and pen"
+                onError={(event) => handleProductImageError(event, '9')}
+                loading="lazy"
+                decoding="async"
+                className="relative z-10 h-full w-full object-contain transition-transform duration-700 group-hover:scale-[1.04]"
+              />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Product Discovery Panels */}
+      <section className="bg-[#f8f6f1] pb-14" aria-label="Explore popular product collections">
+        <div className="no-scrollbar mx-auto flex max-w-[1600px] snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:px-6 lg:px-8">
+          {productShowcasePanels.map((panel) => (
+            <article
+              key={panel.title}
+              className="min-w-[88vw] snap-start rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm sm:min-w-[390px] sm:max-w-[390px] xl:min-w-0 xl:max-w-none xl:flex-1"
+            >
+              <div className="mb-4 flex items-center justify-between gap-4">
+                <h2 className="text-xl font-black tracking-tight text-slate-950 sm:text-2xl">{panel.title}</h2>
+                <Link
+                  to={panel.href}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-900 transition hover:bg-orange-50 hover:text-orange-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200"
+                  aria-label={`Explore ${panel.title}`}
+                >
+                  <ChevronRight size={22} />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                {panel.products.map((product) => (
+                  <Link
+                    key={`${panel.title}-${product.label}`}
+                    to={product.href}
+                    className="group min-w-0 focus-visible:outline-none"
+                  >
+                    <div className={`relative aspect-square overflow-hidden rounded-[18px] ring-1 ring-slate-900/5 transition group-hover:ring-orange-300 group-focus-visible:ring-4 group-focus-visible:ring-orange-300 ${product.surface}`}>
+                      <div className="pointer-events-none absolute inset-x-[18%] bottom-2 h-5 rounded-full bg-slate-950/15 blur-lg" />
+                      <img
+                        src={product.image}
+                        alt={product.label}
+                        onError={(event) => handleProductImageError(event, product.categoryId)}
+                        loading="lazy"
+                        decoding="async"
+                        className="relative z-10 h-full w-full object-contain p-3 transition-transform duration-500 group-hover:scale-105"
+                      />
+                    </div>
+                    <p className="mt-2 line-clamp-1 text-sm font-black text-slate-900">{product.label}</p>
+                    <p className="mt-0.5 line-clamp-1 text-[11px] font-semibold text-slate-500">{product.meta}</p>
+                  </Link>
+                ))}
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
 
       {/* CTA Section */}
       <section className="py-16 max-w-7xl mx-auto px-4">

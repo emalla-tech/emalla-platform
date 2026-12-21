@@ -315,6 +315,16 @@ button {
   outline: none;
 }
 
+.home-promo-card {
+  animation: home-promo-card-in 560ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: box-shadow 220ms ease, transform 220ms ease;
+}
+
+.home-promo-card:hover {
+  box-shadow: 0 24px 54px rgba(15, 23, 42, 0.16);
+  transform: translateY(-3px);
+}
+
 .home-hero-slide {
   animation: home-hero-slide-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
@@ -480,6 +490,17 @@ button {
   }
 }
 
+@keyframes home-promo-card-in {
+  from {
+    opacity: 0.01;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @keyframes home-hero-slide-in {
   from {
     opacity: 0.01;
@@ -540,6 +561,7 @@ button {
   .mobile-bottom-nav__icon,
   .trusted-brands-track,
   .home-categories-track,
+  .home-promo-card,
   .home-hero-slide,
   .home-hero-word,
   .home-hero-product,

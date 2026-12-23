@@ -7,6 +7,7 @@ import { useProducts } from '../hooks/useProducts';
 import { useAuth } from '../auth/AuthContext';
 import { CustomerService } from '../services/customerService';
 import { getProductPrimaryImage, handleProductImageError } from '../lib/productImages';
+import { SHOP_PRICE_RANGES as PRICE_RANGES, productMatchesPriceRange } from '../lib/shopPriceRanges';
 import { useLanguage } from '../i18n/LanguageContext';
 import { Product } from '../types';
 
@@ -39,13 +40,6 @@ const TRUSTED_BRANDS = [
   'Lightwave'
 ];
 
-const PRICE_RANGES = [
-  { id: 'under-50000', label: 'Under RWF 50k', min: 0, max: 50000 },
-  { id: '50000-150000', label: 'RWF 50k - 150k', min: 50000, max: 150000 },
-  { id: '150000-500000', label: 'RWF 150k - 500k', min: 150000, max: 500000 },
-  { id: 'above-500000', label: 'Above RWF 500k', min: 500000, max: Infinity }
-];
-
 const AVAILABILITY_FILTERS = [
   { id: 'in-stock', label: 'In Stock' },
   { id: 'quote', label: 'Price on Request' },
@@ -68,12 +62,6 @@ const productMatchesBrand = (product: Product, brand: string) => {
   const normalizedBrand = normalizeFilterValue(brand);
   if (!normalizedBrand) return true;
   return getProductSearchBlob(product).includes(normalizedBrand);
-};
-
-const productMatchesPriceRange = (product: Product, rangeId: string) => {
-  const selectedPriceRange = PRICE_RANGES.find((range) => range.id === rangeId);
-  if (!selectedPriceRange) return true;
-  return product.pricingType !== 'quote' && product.price >= selectedPriceRange.min && product.price <= selectedPriceRange.max;
 };
 
 const productMatchesAvailability = (product: Product, availabilityId: string) => {

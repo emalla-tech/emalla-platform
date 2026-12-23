@@ -5,6 +5,7 @@ import { CATEGORIES } from '../constants';
 import { ShoppingBag, ArrowRight, ShieldCheck, Truck, Zap, Store, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useProducts } from '../hooks/useProducts';
 import { getProductPrimaryImage, handleProductImageError } from '../lib/productImages';
+import { productMatchesPriceRange } from '../lib/shopPriceRanges';
 import { useLanguage } from '../i18n/LanguageContext';
 import { Product } from '../types';
 
@@ -148,117 +149,142 @@ interface ProductShowcaseDefinition {
   label: string;
   image: string;
   categoryId: string;
-  terms: string[];
+  searchTerms: string[];
+  modelName?: RegExp;
   surface: string;
 }
 
 const PRODUCT_SHOWCASE_PANELS: Array<{
   title: string;
-  href: string;
   products: ProductShowcaseDefinition[];
 }> = [
   {
-    title: 'Cameras & security',
-    href: '/shop?search=cameras%20security',
+    title: 'Cameras & connectivity',
     products: [
       {
-        label: 'Smart security',
+        label: 'Security cameras',
         image: '/promotions/tapo-security-camera.png',
         categoryId: '19',
-        terms: ['tapo', 'security camera', 'cctv'],
+        searchTerms: ['security camera', 'cctv camera', 'tapo'],
+        modelName: /^(?:tp link )?tapo c210(?: |$)/,
         surface: 'bg-[#ffc86e]'
       },
       {
         label: 'Action cameras',
         image: '/promotions/action-camera.png',
         categoryId: '1',
-        terms: ['action camera', 'gopro', 'vlogging camera'],
+        searchTerms: ['action camera', 'gimbal camera', 'pocket camera'],
         surface: 'bg-[#c7d7ff]'
       },
       {
         label: 'Digital cameras',
         image: '/promotions/sony-camera.png',
         categoryId: '1',
-        terms: ['sony camera', 'digital camera', 'mirrorless'],
+        searchTerms: ['mirrorless camera', 'digital camera', 'mirrorless'],
+        modelName: /^sony (?:alpha |α ?)?(?:a ?)?6000(?: |$)/,
         surface: 'bg-[#dce8f8]'
       },
       {
-        label: 'Creator connectivity',
-        image: '/promotions/usb-c-hub.png',
-        categoryId: '8',
-        terms: ['usb-c hub', 'usb hub', 'type-c hub'],
-        surface: 'bg-[#d8e4ff]'
+        label: 'Wi-Fi routers',
+        image: '/promotions/tplink-archer-ge800.png',
+        categoryId: '20',
+        searchTerms: ['archer ge800', 'be19000', 'router'],
+        modelName: /^(?:tp ?link )?(?:be19000 )?archer ge ?800(?: |$)/,
+        surface: 'bg-[#fedfd4]'
       }
     ]
   },
   {
-    title: 'Mobile & smart tech',
-    href: '/shop?category=9',
+    title: 'Mobile & entertainment',
     products: [
       {
         label: 'Smartphones',
         image: '/promotions/samsung-smartphone.png',
         categoryId: '9',
-        terms: ['samsung phone', 'smartphone', 'mobile phone'],
+        searchTerms: ['samsung galaxy', 'smartphone'],
         surface: 'bg-[#d5eef2]'
       },
       {
         label: 'Portable audio',
         image: '/promotions/jbl-speaker.png',
         categoryId: '1',
-        terms: ['jbl', 'bluetooth speaker', 'portable speaker'],
+        searchTerms: ['bluetooth speaker', 'portable speaker', 'speaker'],
         surface: 'bg-[#bfe9e2]'
       },
       {
-        label: 'Smart watches',
+        label: 'Smartwatches',
         image: '/promotions/smart-watch.png',
-        categoryId: '12',
-        terms: ['smart watch', 'smartwatch', 'fitness watch'],
+        categoryId: '1',
+        searchTerms: ['smartwatch', 'smart watch', 'fitness watch'],
         surface: 'bg-[#d8eddf]'
       },
       {
-        label: 'Power on the go',
-        image: '/promotions/power-bank.png',
-        categoryId: '1',
-        terms: ['power bank', 'portable charger', 'powerbank'],
-        surface: 'bg-slate-950'
+        label: 'TV streaming boxes',
+        image: '/promotions/xiaomi-tv-box-s.png',
+        categoryId: '21',
+        searchTerms: ['xiaomi tv box', 'tv box', 'streaming box'],
+        modelName: /^xiaomi (?:mi )?tv box s (?:2nd gen(?:eration)?|gen 2|second generation)(?: |$)/,
+        surface: 'bg-[#ffe6bd]'
       }
     ]
   },
   {
-    title: 'Office & everyday tech',
-    href: '/shop?search=office%20technology',
+    title: 'Everyday essentials',
     products: [
       {
-        label: 'Printer supplies',
+        label: 'Printer ink',
         image: '/promotions/printer-refill-ink.png',
         categoryId: '26',
-        terms: ['refill ink', 'printer ink', '003 ink'],
+        searchTerms: ['refill ink', 'printer ink', 'ink bottle'],
         surface: 'bg-[#ffe0e8]'
       },
       {
-        label: 'USB-C accessories',
+        label: 'USB-C hubs',
         image: '/promotions/usb-c-hub.png',
         categoryId: '8',
-        terms: ['usb-c hub', 'usb hub', 'type-c hub'],
+        searchTerms: ['usb-c hub', 'usb hub', 'type-c hub', '8-in-1 adapter'],
         surface: 'bg-[#e2e8ff]'
       },
       {
-        label: 'Workspace security',
-        image: '/promotions/tapo-security-camera.png',
-        categoryId: '19',
-        terms: ['tapo', 'security camera', 'cctv'],
-        surface: 'bg-[#ffe09f]'
+        label: 'Power banks',
+        image: '/promotions/power-bank.png',
+        categoryId: '1',
+        searchTerms: ['power bank', 'portable charger', 'powerbank'],
+        surface: 'bg-slate-950'
       },
       {
-        label: 'Desk audio',
-        image: '/promotions/jbl-speaker.png',
-        categoryId: '1',
-        terms: ['jbl', 'bluetooth speaker', 'portable speaker'],
-        surface: 'bg-[#cbeee8]'
+        label: 'Alarm clocks',
+        image: '/promotions/alarm-clock.png',
+        categoryId: '3',
+        searchTerms: ['alarm clock', 'twin bell'],
+        surface: 'bg-[#e8edcb]'
       }
     ]
   }
+];
+
+const getShowcaseHref = (definition: ProductShowcaseDefinition, products: Product[]) => {
+  const categoryProducts = products.filter((product) => product.category === definition.categoryId);
+  const modelMatches = definition.modelName ? categoryProducts.filter((product) => {
+    const name = product.name.toLowerCase().replace(/[^a-z0-9α]+/g, ' ').trim();
+    return definition.modelName?.test(name)
+      && !/\b(?:accessory|adapter|battery|case|charger|cover|filter|mount|replacement|strap|skin)\b/.test(name)
+      && (!/\bremote\b/.test(name) || /\b(?:with|includes?) (?:a )?remote\b/.test(name));
+  }) : [];
+
+  if (modelMatches.length === 1) return `/product/${modelMatches[0].id}`;
+
+  const search = definition.searchTerms.find((term) => categoryProducts.some((product) =>
+    [product.name, product.subcategory].some((value) => value?.toLowerCase().includes(term))
+  ));
+  const categoryHref = `/shop?category=${definition.categoryId}`;
+  return search ? `${categoryHref}&search=${encodeURIComponent(search)}` : categoryHref;
+};
+
+const BUDGET_TILES = [
+  { id: 'under-50000', label: 'Up to RWF 50,000', surface: 'bg-[#fff1df] hover:border-orange-300' },
+  { id: '50000-150000', label: 'RWF 50,000-150,000', surface: 'bg-[#eaf1fc] hover:border-blue-300' },
+  { id: '150000-500000', label: 'RWF 150,000-500,000', surface: 'bg-[#e8f4ec] hover:border-emerald-300' }
 ];
 
 const TRUSTED_BRANDS = [
@@ -289,6 +315,9 @@ const Home: React.FC<HomeProps> = () => {
   const heroTrackRef = useRef<HTMLDivElement>(null);
   const products = useProducts();
   const { t } = useLanguage();
+  const availableBudgetTiles = BUDGET_TILES.filter(({ id }) =>
+    products.some((product) => productMatchesPriceRange(product, id))
+  );
   const featuredProducts = useMemo(
     () => [...products].sort((left, right) => Number(Boolean(right.featured)) - Number(Boolean(left.featured))).slice(0, 8),
     [products]
@@ -547,33 +576,6 @@ const Home: React.FC<HomeProps> = () => {
       }))
     ];
   }, [featuredProducts, products]);
-  const productShowcasePanels = useMemo(() => PRODUCT_SHOWCASE_PANELS.map((panel) => ({
-    ...panel,
-    products: panel.products.map((definition) => {
-      const product = products.find((candidate) => {
-        const searchable = [
-          candidate.name,
-          candidate.category,
-          candidate.subcategory,
-          candidate.description,
-          ...(candidate.tags || [])
-        ].join(' ').toLowerCase();
-        return definition.terms.some((term) => searchable.includes(term));
-      });
-
-      return {
-        ...definition,
-        href: product
-          ? `/product/${product.id}`
-          : `/shop?category=${definition.categoryId}&search=${encodeURIComponent(definition.terms[0])}`,
-        meta: product
-          ? product.pricingType === 'quote'
-            ? 'Price on request'
-            : `RWF ${product.price.toLocaleString()}`
-          : 'Explore category'
-      };
-    })
-  })), [products]);
   const scrollHeroPromotions = (direction: -1 | 1) => {
     heroTrackRef.current?.scrollBy({ left: direction * 380, behavior: 'smooth' });
   };
@@ -816,34 +818,25 @@ const Home: React.FC<HomeProps> = () => {
       {/* Product Discovery Panels */}
       <section className="bg-[#f8f6f1] pb-14" aria-label="Explore popular product collections">
         <div className="no-scrollbar mx-auto flex max-w-[1600px] snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:px-6 lg:px-8">
-          {productShowcasePanels.map((panel) => (
+          {PRODUCT_SHOWCASE_PANELS.map((panel) => (
             <article
               key={panel.title}
               className="min-w-[88vw] snap-start rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm sm:min-w-[390px] sm:max-w-[390px] xl:min-w-0 xl:max-w-none xl:flex-1"
             >
-              <div className="mb-4 flex items-center justify-between gap-4">
-                <h2 className="text-xl font-black tracking-tight text-slate-950 sm:text-2xl">{panel.title}</h2>
-                <Link
-                  to={panel.href}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-900 transition hover:bg-orange-50 hover:text-orange-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200"
-                  aria-label={`Explore ${panel.title}`}
-                >
-                  <ChevronRight size={22} />
-                </Link>
-              </div>
+              <h2 className="mb-4 text-xl font-black tracking-tight text-slate-950 sm:text-2xl">{panel.title}</h2>
 
               <div className="grid grid-cols-2 gap-3">
                 {panel.products.map((product) => (
                   <Link
-                    key={`${panel.title}-${product.label}`}
-                    to={product.href}
+                    key={product.image}
+                    to={getShowcaseHref(product, products)}
                     className="group min-w-0 focus-visible:outline-none"
                   >
                     <div className={`relative aspect-square overflow-hidden rounded-[18px] ring-1 ring-slate-900/5 transition group-hover:ring-orange-300 group-focus-visible:ring-4 group-focus-visible:ring-orange-300 ${product.surface}`}>
                       <div className="pointer-events-none absolute inset-x-[18%] bottom-2 h-5 rounded-full bg-slate-950/15 blur-lg" />
                       <img
                         src={product.image}
-                        alt={product.label}
+                        alt=""
                         onError={(event) => handleProductImageError(event, product.categoryId)}
                         loading="lazy"
                         decoding="async"
@@ -851,7 +844,6 @@ const Home: React.FC<HomeProps> = () => {
                       />
                     </div>
                     <p className="mt-2 line-clamp-1 text-sm font-black text-slate-900">{product.label}</p>
-                    <p className="mt-0.5 line-clamp-1 text-[11px] font-semibold text-slate-500">{product.meta}</p>
                   </Link>
                 ))}
               </div>
@@ -859,6 +851,63 @@ const Home: React.FC<HomeProps> = () => {
           ))}
         </div>
       </section>
+
+      {/* Computers Spotlight */}
+      <section className="bg-[#f8f6f1] px-4 pb-12 sm:px-6 lg:px-8" aria-labelledby="hp-spotlight-title">
+        <Link
+          to="/shop?category=8"
+          aria-labelledby="hp-spotlight-title hp-spotlight-cta"
+          className="group relative isolate mx-auto grid max-w-[1536px] items-center gap-4 overflow-hidden rounded-[30px] border border-slate-700 bg-[#101827] px-6 pb-6 pt-8 text-white shadow-lg shadow-slate-900/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-400 focus-visible:ring-offset-4 sm:px-9 md:min-h-[250px] md:grid-cols-[0.9fr_1.1fr] md:gap-8 md:py-4 lg:px-12"
+        >
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_78%_65%,#293d67_0%,transparent_55%),linear-gradient(110deg,#101827,#152238)]" />
+
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-sky-200">Computers &amp; Accessories</p>
+            <h2 id="hp-spotlight-title" className="mt-2 text-3xl font-black leading-tight tracking-tight sm:text-4xl lg:text-5xl">
+              HP OmniBook X Flip
+            </h2>
+            <p className="mt-1.5 text-sm font-semibold tracking-wide text-slate-300">14-FM0013DX</p>
+            <span id="hp-spotlight-cta" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-black text-slate-950 transition-colors group-hover:bg-orange-200">
+              Shop computers <ArrowRight size={16} aria-hidden="true" />
+            </span>
+          </div>
+
+          <img
+            src="/promotions/hp-omnibook-x-flip.png"
+            alt=""
+            width={864}
+            height={576}
+            loading="lazy"
+            decoding="async"
+            onError={(event) => handleProductImageError(event, '8')}
+            className="mx-auto h-[clamp(10rem,44vw,14rem)] w-full object-contain motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.03] md:h-[224px] lg:h-[236px]"
+          />
+        </Link>
+      </section>
+
+      {availableBudgetTiles.length > 0 && (
+        <section className="bg-[#f8f6f1] px-4 pb-12 sm:px-6 lg:px-8" aria-labelledby="shop-by-budget-title">
+          <div className="mx-auto max-w-[1536px]">
+            <h2 id="shop-by-budget-title" className="mb-4 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
+              Shop by Budget
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] sm:gap-4">
+              {availableBudgetTiles.map(({ id, label, surface }) => (
+                <Link
+                  key={id}
+                  to={`/shop?price=${id}`}
+                  className={`group flex min-h-[76px] items-center justify-between gap-3 rounded-2xl border border-slate-900/10 px-5 py-4 text-base font-black text-slate-950 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-300 sm:px-6 sm:text-lg ${surface}`}
+                >
+                  <span>{label}</span>
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/80" aria-hidden="true">
+                    <ArrowRight size={17} className="motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* CTA Section */}
       <section className="py-16 max-w-7xl mx-auto px-4">

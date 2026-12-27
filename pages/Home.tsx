@@ -5,7 +5,7 @@ import { CATEGORIES } from '../constants';
 import { ShoppingBag, ArrowRight, ShieldCheck, Truck, Zap, Store, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useProducts } from '../hooks/useProducts';
 import { getProductPrimaryImage, handleProductImageError } from '../lib/productImages';
-import { productMatchesPriceRange } from '../lib/shopPriceRanges';
+import BudgetProductPanels from '../components/products/BudgetProductPanels';
 import NetworkingProductShelf from '../components/products/NetworkingProductShelf';
 import { useLanguage } from '../i18n/LanguageContext';
 import { Product } from '../types';
@@ -282,12 +282,6 @@ const getShowcaseHref = (definition: ProductShowcaseDefinition, products: Produc
   return search ? `${categoryHref}&search=${encodeURIComponent(search)}` : categoryHref;
 };
 
-const BUDGET_TILES = [
-  { id: 'under-50000', label: 'Up to RWF 50,000', surface: 'bg-[#fff1df] hover:border-orange-300' },
-  { id: '50000-150000', label: 'RWF 50,000-150,000', surface: 'bg-[#eaf1fc] hover:border-blue-300' },
-  { id: '150000-500000', label: 'RWF 150,000-500,000', surface: 'bg-[#e8f4ec] hover:border-emerald-300' }
-];
-
 const TRUSTED_BRANDS = [
   { name: 'HP', logo: '/brands/hp.svg' },
   { name: 'Dell', logo: '/brands/dell.svg' },
@@ -316,9 +310,6 @@ const Home: React.FC<HomeProps> = () => {
   const heroTrackRef = useRef<HTMLDivElement>(null);
   const products = useProducts();
   const { t } = useLanguage();
-  const availableBudgetTiles = BUDGET_TILES.filter(({ id }) =>
-    products.some((product) => productMatchesPriceRange(product, id))
-  );
   const featuredProducts = useMemo(
     () => [...products].sort((left, right) => Number(Boolean(right.featured)) - Number(Boolean(left.featured))).slice(0, 8),
     [products]
@@ -886,29 +877,7 @@ const Home: React.FC<HomeProps> = () => {
         </Link>
       </section>
 
-      {availableBudgetTiles.length > 0 && (
-        <section className="bg-[#f8f6f1] px-4 pb-12 sm:px-6 lg:px-8" aria-labelledby="shop-by-budget-title">
-          <div className="mx-auto max-w-[1536px]">
-            <h2 id="shop-by-budget-title" className="mb-4 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
-              Shop by Budget
-            </h2>
-            <div className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] sm:gap-4">
-              {availableBudgetTiles.map(({ id, label, surface }) => (
-                <Link
-                  key={id}
-                  to={`/shop?price=${id}`}
-                  className={`group flex min-h-[76px] items-center justify-between gap-3 rounded-2xl border border-slate-900/10 px-5 py-4 text-base font-black text-slate-950 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-300 sm:px-6 sm:text-lg ${surface}`}
-                >
-                  <span>{label}</span>
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/80" aria-hidden="true">
-                    <ArrowRight size={17} className="motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
+      <BudgetProductPanels products={products} />
 
       <NetworkingProductShelf products={products} />
 
